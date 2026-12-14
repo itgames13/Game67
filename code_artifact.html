@@ -1,0 +1,1880 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Терарія Онлайн — Мережева Пісочниця</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      font-family: 'Inter', sans-serif;
+    }
+    body, html {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0f172a;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+    }
+    /* Custom scrollbar for crafting & chat */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.6);
+      border-radius: 6px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.4);
+      border-radius: 6px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.7);
+    }
+  </style>
+</head>
+<body class="text-slate-100">
+
+  <!-- MAIN GAME CANVAS -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- LOBBY / MULTIPLAYER OVERLAY -->
+  <div id="lobbyOverlay" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 backdrop-blur-md p-4">
+    <div class="w-full max-w-lg rounded-3xl bg-slate-900 border border-slate-700/80 shadow-2xl overflow-hidden">
+      <!-- Header Banner -->
+      <div class="bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 p-6 text-center relative overflow-hidden">
+        <div class="absolute inset-0 opacity-20 bg-[radial-gradient(circle_at_top,_var(--tw-gradient-stops))] from-white via-transparent to-transparent"></div>
+        <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-white drop-shadow-md">
+          ⛏️ Терарія Онлайн
+        </h1>
+        <p class="text-emerald-100 text-sm mt-1 font-medium">
+          Копай, будуй, крафти та досліджуй світ разом із друзями!
+        </p>
+      </div>
+
+      <div class="p-6 space-y-5">
+        <!-- Player Profile Settings -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+              Твоє ім'я
+            </label>
+            <input id="playerNameInput" type="text" maxlength="16" placeholder="Введи нікнейм..."
+              class="w-full rounded-xl bg-slate-800 border border-slate-700 px-3.5 py-2.5 text-sm font-semibold text-white focus:outline-none focus:border-emerald-500 transition" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+              Колір героя
+            </label>
+            <div class="flex items-center gap-2 bg-slate-800 border border-slate-700 rounded-xl px-3 py-1.5">
+              <input id="playerColorInput" type="color" value="#38bdf8"
+                class="w-8 h-7 rounded cursor-pointer bg-transparent border-0" />
+              <span id="colorLabel" class="text-xs font-mono text-slate-300">#38BDF8</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Status Box -->
+        <div id="lobbyStatus" class="hidden rounded-xl bg-slate-800/90 border border-slate-700 px-4 py-3 text-sm flex items-center gap-3">
+          <span id="statusSpinner" class="inline-block w-4 h-4 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin"></span>
+          <span id="statusText" class="text-slate-200 font-medium">Підключення до мережі...</span>
+        </div>
+
+        <!-- Host & Join Sections -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+          <!-- Create Room -->
+          <div class="rounded-2xl bg-slate-800/70 border border-slate-700/80 p-4 flex flex-col justify-between space-y-3">
+            <div>
+              <h2 class="font-bold text-base text-emerald-400 flex items-center gap-1.5">
+                <span>🌍</span> Новий світ
+              </h2>
+              <p class="text-xs text-slate-400 mt-1">
+                Створи кімнату для гри в сусідній вкладці або по мережі через код запрошення.
+              </p>
+            </div>
+            <button id="createRoomBtn"
+              class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] font-bold text-sm text-white shadow-lg shadow-emerald-900/40 transition cursor-pointer">
+              Створити кімнату
+            </button>
+          </div>
+
+          <!-- Join Room -->
+          <div class="rounded-2xl bg-slate-800/70 border border-slate-700/80 p-4 flex flex-col justify-between space-y-3">
+            <div>
+              <h2 class="font-bold text-base text-sky-400 flex items-center gap-1.5">
+                <span>🔗</span> Приєднатися
+              </h2>
+              <p class="text-xs text-slate-400 mt-1">
+                Введи 4-значний код кімнати (відкрий гру у 2-й вкладці браузера).
+              </p>
+            </div>
+            <div class="flex gap-2">
+              <input id="roomCodeInput" type="text" maxlength="6" placeholder="Код (напр. 4821)"
+                class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm font-mono font-bold uppercase text-center text-white focus:outline-none focus:border-sky-500" />
+              <button id="joinRoomBtn"
+                class="py-2 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 active:scale-[0.98] font-bold text-sm text-white shadow-lg shadow-sky-900/40 transition cursor-pointer shrink-0">
+                Вхід
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Solo + AI Companions Quick Start -->
+        <div class="rounded-2xl bg-indigo-950/50 border border-indigo-500/30 p-3.5 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div class="text-xs text-indigo-200">
+            <span class="font-bold text-indigo-300">🤖 Режим із друзями-ботами:</span> Грай одразу тут разом із 2 розумними напарниками, які копають і будують поруч!
+          </div>
+          <button id="playWithBotsBtn"
+            class="shrink-0 py-2 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-[0.98] font-bold text-xs text-white shadow transition cursor-pointer">
+            Грати з ботами
+          </button>
+        </div>
+
+        <!-- Controls Info -->
+        <div class="rounded-xl bg-slate-950/60 border border-slate-800 p-3 text-xs text-slate-400 flex flex-wrap justify-between gap-2">
+          <span><b class="text-slate-200">A / D</b> — рух</span>
+          <span><b class="text-slate-200">Пробіл / W</b> — стрибок</span>
+          <span><b class="text-slate-200">ЛКМ</b> — копати</span>
+          <span><b class="text-slate-200">ПКМ / Shift+Клік</b> — ставити</span>
+          <span><b class="text-slate-200">E</b> — крафт</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- IN-GAME HUD -->
+  <div id="gameHud" class="hidden pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-3 sm:p-4">
+
+    <!-- TOP BAR: Room Code, Players Online, Day/Night & Action Buttons -->
+    <div class="flex flex-wrap items-start justify-between gap-2">
+      <!-- Room & Players Info -->
+      <div class="pointer-events-auto flex flex-wrap items-center gap-2">
+        <div class="rounded-2xl bg-slate-900/85 backdrop-blur-md border border-slate-700/80 px-3.5 py-2 shadow-lg flex items-center gap-2.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span class="text-xs text-slate-400 font-medium">Кімната:</span>
+          <span id="hudRoomCode" class="font-mono font-extrabold text-sm text-emerald-300 tracking-wider">----</span>
+          <button id="copyCodeBtn" title="Скопіювати код кімнати"
+            class="ml-1 rounded-lg bg-slate-800 hover:bg-slate-700 px-2.5 py-1 text-xs font-semibold text-slate-200 border border-slate-600/60 transition cursor-pointer">
+            📋 Копіювати
+          </button>
+        </div>
+
+        <!-- Online Players Pill -->
+        <div class="rounded-2xl bg-slate-900/85 backdrop-blur-md border border-slate-700/80 px-3.5 py-2 shadow-lg flex items-center gap-2">
+          <span class="text-xs font-semibold text-slate-400">Гравці:</span>
+          <div id="playersBadgeList" class="flex items-center gap-1.5 text-xs font-bold"></div>
+        </div>
+      </div>
+
+      <!-- Right Top Controls: Mode Toggle, Crafting, Sound, Time -->
+      <div class="pointer-events-auto flex items-center gap-2">
+        <!-- Mobile / Trackpad Action Mode Toggle -->
+        <button id="actionModeBtn"
+          class="rounded-2xl bg-slate-900/85 hover:bg-slate-800 backdrop-blur-md border border-slate-700/80 px-3.5 py-2 text-xs font-bold text-amber-300 shadow-lg transition cursor-pointer flex items-center gap-1.5">
+          <span id="actionModeIcon">⛏️</span>
+          <span id="actionModeLabel">ЛКМ: Копати</span>
+        </button>
+
+        <button id="toggleCraftBtn"
+          class="rounded-2xl bg-indigo-600/90 hover:bg-indigo-500 backdrop-blur-md border border-indigo-400/50 px-3.5 py-2 text-xs font-bold text-white shadow-lg transition cursor-pointer flex items-center gap-1.5">
+          <span>🔨</span> Крафт <span class="opacity-75 text-[10px]">[E]</span>
+        </button>
+
+        <button id="soundToggleBtn" title="Звук"
+          class="rounded-2xl bg-slate-900/85 hover:bg-slate-800 backdrop-blur-md border border-slate-700/80 p-2 text-sm shadow-lg transition cursor-pointer">
+          🔊
+        </button>
+      </div>
+    </div>
+
+    <!-- MIDDLE: CRAFTING MODAL + TOAST NOTIFICATION -->
+    <div class="relative flex-1 flex items-center justify-center">
+      <!-- Toast Banner -->
+      <div id="toastBanner"
+        class="opacity-0 transition-opacity duration-300 absolute top-2 rounded-full bg-slate-900/90 border border-slate-700 px-4 py-1.5 text-xs font-semibold text-emerald-300 shadow-xl">
+      </div>
+
+      <!-- Crafting Panel -->
+      <div id="craftingPanel"
+        class="hidden pointer-events-auto w-full max-w-md rounded-3xl bg-slate-900/95 backdrop-blur-md border border-slate-700 shadow-2xl p-5">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-3">
+          <h3 class="text-base font-extrabold text-white flex items-center gap-2">
+            <span>🔨</span> Верстак — Крафт предметів
+          </h3>
+          <button id="closeCraftBtn" class="rounded-lg bg-slate-800 hover:bg-slate-700 px-2.5 py-1 text-xs font-bold text-slate-300 cursor-pointer">
+            ✕
+          </button>
+        </div>
+        <div id="recipesList" class="space-y-2 max-h-72 overflow-y-auto pr-1"></div>
+      </div>
+    </div>
+
+    <!-- BOTTOM BAR: Chat (Left) + Hotbar (Center) + Touch Controls (Right on small screens) -->
+    <div class="flex flex-col md:flex-row items-center md:items-end justify-between gap-3">
+      <!-- Mini Chat -->
+      <div class="pointer-events-auto w-full md:w-72 rounded-2xl bg-slate-900/80 backdrop-blur-md border border-slate-700/70 p-2.5 shadow-lg">
+        <div id="chatMessages" class="h-20 overflow-y-auto space-y-1 text-xs mb-2 pr-1">
+          <div class="text-slate-400 italic">Ласкаво просимо до Терарії Онлайн!</div>
+        </div>
+        <form id="chatForm" class="flex gap-1.5">
+          <input id="chatInput" type="text" maxlength="80" placeholder="Написати в чат [Enter]..."
+            class="w-full rounded-xl bg-slate-800/90 border border-slate-700 px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500" />
+          <button type="submit"
+            class="rounded-xl bg-emerald-600 hover:bg-emerald-500 px-3 py-1.5 text-xs font-bold text-white cursor-pointer">
+            ➤
+          </button>
+        </form>
+      </div>
+
+      <!-- HOTBAR (9 Slots) -->
+      <div class="pointer-events-auto flex flex-col items-center gap-1.5">
+        <div id="selectedItemName" class="rounded-full bg-slate-900/85 border border-slate-700/70 px-3 py-0.5 text-xs font-bold text-amber-300 shadow">
+          Мідне кайло
+        </div>
+        <div id="hotbarContainer" class="flex items-center gap-1.5 rounded-2xl bg-slate-900/90 backdrop-blur-md border border-slate-700/80 p-1.5 shadow-2xl">
+          <!-- Slots generated by JS -->
+        </div>
+      </div>
+
+      <!-- Mobile Touch D-Pad (Visible on touch/small devices) -->
+      <div class="pointer-events-auto flex md:hidden items-center gap-2">
+        <button id="btnTouchLeft" class="w-12 h-12 rounded-2xl bg-slate-800/90 border border-slate-600 text-lg font-bold active:bg-slate-700">◀</button>
+        <button id="btnTouchJump" class="w-12 h-12 rounded-2xl bg-emerald-700/90 border border-emerald-500 text-lg font-bold active:bg-emerald-600">▲</button>
+        <button id="btnTouchRight" class="w-12 h-12 rounded-2xl bg-slate-800/90 border border-slate-600 text-lg font-bold active:bg-slate-700">▶</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * ТЕРАРІЯ ОНЛАЙН — P2P MULTIPLAYER 2D SANDBOX ENGINE
+     * ============================================================================
+     */
+
+    // --- CONSTANTS & WORLD CONFIGURATION ---
+    const TILE_SIZE = 24;
+    const WORLD_WIDTH = 220;
+    const WORLD_HEIGHT = 110;
+    const GRAVITY = 0.48;
+    const MAX_FALL_SPEED = 12;
+    const PLAYER_SPEED = 3.8;
+    const JUMP_FORCE = -9.2;
+    const REACH_DISTANCE = 5.5 * TILE_SIZE;
+    const PEER_PREFIX = 'terraria-ua-room-';
+
+    // Tile Types
+    const TILES = {
+      AIR: 0,
+      GRASS: 1,
+      DIRT: 2,
+      STONE: 3,
+      WOOD: 4,
+      LEAVES: 5,
+      PLANKS: 6,
+      BRICK: 7,
+      COPPER: 8,
+      IRON: 9,
+      GOLD: 10,
+      TORCH: 11,
+      GLASS: 12,
+      BEDROCK: 13
+    };
+
+    // Tile Metadata (Hardness, colors, drop item, solid)
+    const TILE_INFO = {
+      [TILES.AIR]:     { name: 'Повітря', solid: false, hardness: 0 },
+      [TILES.GRASS]:   { name: 'Трава', solid: true, hardness: 22, color: '#22c55e', subColor: '#78350f', drop: 'dirt', tool: 'pickaxe' },
+      [TILES.DIRT]:    { name: 'Земля', solid: true, hardness: 20, color: '#78350f', subColor: '#5c280b', drop: 'dirt', tool: 'pickaxe' },
+      [TILES.STONE]:   { name: 'Камінь', solid: true, hardness: 40, color: '#64748b', subColor: '#475569', drop: 'stone', tool: 'pickaxe' },
+      [TILES.WOOD]:    { name: 'Деревина', solid: false, hardness: 28, color: '#92400e', subColor: '#713f12', drop: 'wood', tool: 'axe' },
+      [TILES.LEAVES]:  { name: 'Листя', solid: false, hardness: 10, color: '#15803d', subColor: '#166534', drop: 'wood', tool: 'axe' },
+      [TILES.PLANKS]:  { name: 'Дошки', solid: true, hardness: 25, color: '#d97706', subColor: '#b45309', drop: 'planks', tool: 'axe' },
+      [TILES.BRICK]:   { name: 'Кам\'яна цегла', solid: true, hardness: 45, color: '#94a3b8', subColor: '#64748b', drop: 'brick', tool: 'pickaxe' },
+      [TILES.COPPER]:  { name: 'Мідна руда', solid: true, hardness: 48, color: '#ea580c', subColor: '#64748b', drop: 'copper', tool: 'pickaxe' },
+      [TILES.IRON]:    { name: 'Залізна руда', solid: true, hardness: 60, color: '#cbd5e1', subColor: '#64748b', drop: 'iron', tool: 'pickaxe' },
+      [TILES.GOLD]:    { name: 'Золота руда', solid: true, hardness: 75, color: '#facc15', subColor: '#64748b', drop: 'gold', tool: 'pickaxe' },
+      [TILES.TORCH]:   { name: 'Факел', solid: false, hardness: 6, color: '#f59e0b', subColor: '#78350f', drop: 'torch', light: 7 },
+      [TILES.GLASS]:   { name: 'Скло', solid: true, hardness: 12, color: '#bae6fd', subColor: '#e0f2fe', drop: 'glass', tool: 'pickaxe' },
+      [TILES.BEDROCK]: { name: 'Корінна порода', solid: true, hardness: Infinity, color: '#1e293b', subColor: '#0f172a' }
+    };
+
+    // Items Database
+    const ITEMS = {
+      pickaxe_copper: { id: 'pickaxe_copper', name: 'Мідне кайло', type: 'tool', toolType: 'pickaxe', power: 1.4, icon: '⛏️', stackable: false },
+      pickaxe_iron:   { id: 'pickaxe_iron',   name: 'Залізне кайло', type: 'tool', toolType: 'pickaxe', power: 2.3, icon: '⚒️', stackable: false },
+      pickaxe_gold:   { id: 'pickaxe_gold',   name: 'Золоте кайло', type: 'tool', toolType: 'pickaxe', power: 3.5, icon: '✨', stackable: false },
+      axe_copper:     { id: 'axe_copper',     name: 'Сокира дроворуба', type: 'tool', toolType: 'axe', power: 1.8, icon: '🪓', stackable: false },
+      dirt:           { id: 'dirt',           name: 'Земля', type: 'block', tile: TILES.DIRT, color: '#78350f', stackable: true },
+      stone:          { id: 'stone',          name: 'Камінь', type: 'block', tile: TILES.STONE, color: '#64748b', stackable: true },
+      wood:           { id: 'wood',           name: 'Дерево', type: 'block', tile: TILES.WOOD, color: '#92400e', stackable: true },
+      planks:         { id: 'planks',         name: 'Дошки', type: 'block', tile: TILES.PLANKS, color: '#d97706', stackable: true },
+      brick:          { id: 'brick',          name: 'Кам\'яна цегла', type: 'block', tile: TILES.BRICK, color: '#94a3b8', stackable: true },
+      torch:          { id: 'torch',          name: 'Факел', type: 'block', tile: TILES.TORCH, icon: '🔥', stackable: true },
+      glass:          { id: 'glass',          name: 'Скло', type: 'block', tile: TILES.GLASS, color: '#bae6fd', stackable: true },
+      copper:         { id: 'copper',         name: 'Мідна руда', type: 'resource', color: '#ea580c', stackable: true },
+      iron:           { id: 'iron',           name: 'Залізна руда', type: 'resource', color: '#cbd5e1', stackable: true },
+      gold:           { id: 'gold',           name: 'Золота руда', type: 'resource', color: '#facc15', stackable: true }
+    };
+
+    // Crafting Recipes
+    const RECIPES = [
+      { result: 'planks', count: 4, ingredients: [{ id: 'wood', count: 1 }] },
+      { result: 'torch',  count: 4, ingredients: [{ id: 'wood', count: 1 }] },
+      { result: 'brick',  count: 2, ingredients: [{ id: 'stone', count: 2 }] },
+      { result: 'glass',  count: 2, ingredients: [{ id: 'dirt', count: 2 }, { id: 'torch', count: 1 }] },
+      { result: 'pickaxe_iron', count: 1, ingredients: [{ id: 'iron', count: 4 }, { id: 'wood', count: 2 }] },
+      { result: 'pickaxe_gold', count: 1, ingredients: [{ id: 'gold', count: 4 }, { id: 'wood', count: 2 }] }
+    ];
+
+    // --- SOUND SYNTHESIZER (WEB AUDIO API) ---
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+      }
+      play(type) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        if (type === 'dig') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(160 + Math.random() * 60, now);
+          osc.frequency.exponentialRampToValueAtTime(65, now + 0.08);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+          osc.start(now);
+          osc.stop(now + 0.08);
+        } else if (type === 'break') {
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(220, now);
+          osc.frequency.exponentialRampToValueAtTime(55, now + 0.14);
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+          osc.start(now);
+          osc.stop(now + 0.14);
+        } else if (type === 'place') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(320, now);
+          osc.frequency.exponentialRampToValueAtTime(480, now + 0.07);
+          gain.gain.setValueAtTime(0.15, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+          osc.start(now);
+          osc.stop(now + 0.07);
+        } else if (type === 'jump') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(190, now);
+          osc.frequency.exponentialRampToValueAtTime(360, now + 0.12);
+          gain.gain.setValueAtTime(0.1, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+          osc.start(now);
+          osc.stop(now + 0.12);
+        } else if (type === 'craft') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(440, now);
+          osc.frequency.setValueAtTime(660, now + 0.07);
+          gain.gain.setValueAtTime(0.15, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+          osc.start(now);
+          osc.stop(now + 0.18);
+        }
+      }
+    }
+    const sfx = new SoundEngine();
+
+    // --- GAME STATE ---
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    let world = []; // 2D array [y][x]
+    let worldSeed = Math.floor(Math.random() * 100000);
+    let gameTime = 0.22; // 0..1 (0.25 = noon, 0.75 = midnight)
+    let isGameRunning = false;
+
+    // Local Player
+    const localPlayer = {
+      id: 'local',
+      name: 'Мандрівник',
+      color: '#38bdf8',
+      x: (WORLD_WIDTH / 2) * TILE_SIZE,
+      y: 20 * TILE_SIZE,
+      vx: 0,
+      vy: 0,
+      width: 16,
+      height: 30,
+      facing: 1,
+      grounded: false,
+      swingAngle: 0,
+      isSwinging: false,
+      selectedSlot: 0,
+      inventory: [
+        { id: 'pickaxe_copper', count: 1 },
+        { id: 'axe_copper', count: 1 },
+        { id: 'torch', count: 12 },
+        { id: 'planks', count: 20 },
+        null, null, null, null, null
+      ]
+    };
+
+    // Remote Players Map: peerId -> player state
+    const remotePlayers = new Map();
+
+    // Visual Effects & Ambient Creatures
+    let particles = [];
+    let critters = [];
+    let clouds = [];
+
+    // Mining State
+    let miningTarget = { x: -1, y: -1, progress: 0 };
+
+    // Input State
+    const keys = {};
+    const mouse = { x: 0, y: 0, leftDown: false, rightDown: false };
+    let buildModeToggle = false; // For trackpad/mobile users
+
+    // Camera
+    const camera = { x: 0, y: 0 };
+
+    // --- MULTIPLAYER (SANDBOX-SAFE BROADCAST + LOCALSTORAGE) STATE ---
+    let channel = null;
+    let isHost = false;
+    let roomCode = '';
+    let botsEnabled = false;
+    const myPeerId = 'player_' + Math.random().toString(36).slice(2, 9);
+
+    // --- WORLD GENERATION ---
+    function seededRandom(seed) {
+      let s = seed % 2147483647;
+      if (s <= 0) s += 2147483646;
+      return function() {
+        s = (s * 16807) % 2147483647;
+        return (s - 1) / 2147483646;
+      };
+    }
+
+    function generateWorld(seed) {
+      const rand = seededRandom(seed);
+      world = Array.from({ length: WORLD_HEIGHT }, () => Array(WORLD_WIDTH).fill(TILES.AIR));
+
+      // Generate heightmap using layered sine waves
+      const baseHeight = 36;
+      const surfaceHeights = [];
+      const phase1 = rand() * Math.PI * 2;
+      const phase2 = rand() * Math.PI * 2;
+      const phase3 = rand() * Math.PI * 2;
+
+      for (let x = 0; x < WORLD_WIDTH; x++) {
+        const h = Math.round(
+          baseHeight +
+          Math.sin(x * 0.05 + phase1) * 6 +
+          Math.sin(x * 0.13 + phase2) * 3 +
+          Math.cos(x * 0.02 + phase3) * 4
+        );
+        surfaceHeights[x] = Math.max(18, Math.min(55, h));
+      }
+
+      // Fill terrain layers
+      for (let x = 0; x < WORLD_WIDTH; x++) {
+        const surfY = surfaceHeights[x];
+        const dirtDepth = 5 + Math.floor(rand() * 4);
+
+        for (let y = 0; y < WORLD_HEIGHT; y++) {
+          if (y === WORLD_HEIGHT - 1) {
+            world[y][x] = TILES.BEDROCK;
+          } else if (y === surfY) {
+            world[y][x] = TILES.GRASS;
+          } else if (y > surfY && y <= surfY + dirtDepth) {
+            world[y][x] = TILES.DIRT;
+          } else if (y > surfY + dirtDepth) {
+            world[y][x] = TILES.STONE;
+
+            // Ores generation
+            const r = rand();
+            if (y > surfY + 10 && r < 0.032) {
+              world[y][x] = TILES.COPPER;
+            } else if (y > surfY + 22 && r < 0.052) {
+              world[y][x] = TILES.IRON;
+            } else if (y > surfY + 38 && r < 0.064) {
+              world[y][x] = TILES.GOLD;
+            }
+          }
+        }
+      }
+
+      // Carve underground caves
+      const caveCount = 28;
+      for (let c = 0; c < caveCount; c++) {
+        let cx = 10 + rand() * (WORLD_WIDTH - 20);
+        let cy = 48 + rand() * (WORLD_HEIGHT - 56);
+        let angle = rand() * Math.PI * 2;
+        const length = 18 + Math.floor(rand() * 25);
+
+        for (let step = 0; step < length; step++) {
+          const radius = 1.8 + rand() * 1.5;
+          for (let dy = -Math.ceil(radius); dy <= Math.ceil(radius); dy++) {
+            for (let dx = -Math.ceil(radius); dx <= Math.ceil(radius); dx++) {
+              if (dx * dx + dy * dy <= radius * radius) {
+                const tx = Math.floor(cx + dx);
+                const ty = Math.floor(cy + dy);
+                if (tx > 1 && tx < WORLD_WIDTH - 2 && ty > surfaceHeights[tx] + 4 && ty < WORLD_HEIGHT - 2) {
+                  world[ty][tx] = TILES.AIR;
+                }
+              }
+            }
+          }
+          angle += (rand() - 0.5) * 0.9;
+          cx += Math.cos(angle) * 1.6;
+          cy += Math.sin(angle) * 1.2;
+        }
+      }
+
+      // Grow Trees on surface
+      for (let x = 6; x < WORLD_WIDTH - 6; x++) {
+        if (rand() < 0.14) {
+          const surfY = surfaceHeights[x];
+          if (world[surfY][x] === TILES.GRASS) {
+            const trunkHeight = 4 + Math.floor(rand() * 4);
+            for (let t = 1; t <= trunkHeight; t++) {
+              if (surfY - t > 2) world[surfY - t][x] = TILES.WOOD;
+            }
+            const topY = surfY - trunkHeight;
+            for (let ly = topY - 2; ly <= topY + 1; ly++) {
+              for (let lx = x - 2; lx <= x + 2; lx++) {
+                if (Math.abs(lx - x) === 2 && Math.abs(ly - topY) === 2) continue;
+                if (lx > 0 && lx < WORLD_WIDTH - 1 && ly > 1 && world[ly][lx] === TILES.AIR) {
+                  world[ly][lx] = TILES.LEAVES;
+                }
+              }
+            }
+            x += 3; // Spacing between trees
+          }
+        }
+      }
+
+      // Spawn peaceful surface critters (bunnies & birds)
+      critters = [];
+      for (let i = 0; i < 18; i++) {
+        const cx = (15 + Math.floor(rand() * (WORLD_WIDTH - 30))) * TILE_SIZE;
+        const tileX = Math.floor(cx / TILE_SIZE);
+        const cy = (surfaceHeights[tileX] - 1) * TILE_SIZE;
+        critters.push({
+          type: i % 2 === 0 ? 'bunny' : 'bird',
+          x: cx,
+          y: cy,
+          vx: 0,
+          vy: 0,
+          facing: rand() > 0.5 ? 1 : -1,
+          timer: Math.floor(rand() * 120),
+          color: i % 2 === 0 ? '#f8fafc' : '#38bdf8'
+        });
+      }
+
+      // Clouds
+      clouds = [];
+      for (let i = 0; i < 24; i++) {
+        clouds.push({
+          x: rand() * WORLD_WIDTH * TILE_SIZE,
+          y: (4 + rand() * 16) * TILE_SIZE,
+          w: 60 + rand() * 90,
+          h: 18 + rand() * 14,
+          speed: 0.12 + rand() * 0.18
+        });
+      }
+    }
+
+    function getSpawnPosition() {
+      const spawnTileX = Math.floor(WORLD_WIDTH / 2);
+      for (let y = 5; y < WORLD_HEIGHT - 2; y++) {
+        if (world[y][spawnTileX] !== TILES.AIR && world[y][spawnTileX] !== TILES.LEAVES && world[y][spawnTileX] !== TILES.WOOD) {
+          return {
+            x: spawnTileX * TILE_SIZE,
+            y: (y - 2) * TILE_SIZE
+          };
+        }
+      }
+      return { x: spawnTileX * TILE_SIZE, y: 20 * TILE_SIZE };
+    }
+
+    // --- INVENTORY & CRAFTING HELPERS ---
+    function addItemToInventory(itemId, count = 1) {
+      const itemDef = ITEMS[itemId];
+      if (!itemDef) return false;
+
+      // Try stacking first
+      if (itemDef.stackable) {
+        for (let i = 0; i < localPlayer.inventory.length; i++) {
+          const slot = localPlayer.inventory[i];
+          if (slot && slot.id === itemId && slot.count < 99) {
+            const space = 99 - slot.count;
+            const add = Math.min(space, count);
+            slot.count += add;
+            count -= add;
+            if (count <= 0) {
+              renderHotbar();
+              return true;
+            }
+          }
+        }
+      }
+
+      // Put into empty slot
+      for (let i = 0; i < localPlayer.inventory.length; i++) {
+        if (!localPlayer.inventory[i]) {
+          localPlayer.inventory[i] = { id: itemId, count };
+          renderHotbar();
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function countItem(itemId) {
+      let total = 0;
+      for (const slot of localPlayer.inventory) {
+        if (slot && slot.id === itemId) total += slot.count;
+      }
+      return total;
+    }
+
+    function consumeItems(itemId, count) {
+      let remaining = count;
+      for (let i = localPlayer.inventory.length - 1; i >= 0; i--) {
+        const slot = localPlayer.inventory[i];
+        if (slot && slot.id === itemId) {
+          const take = Math.min(slot.count, remaining);
+          slot.count -= take;
+          remaining -= take;
+          if (slot.count <= 0) localPlayer.inventory[i] = null;
+          if (remaining <= 0) break;
+        }
+      }
+      renderHotbar();
+    }
+
+    function craftRecipe(recipe) {
+      for (const ing of recipe.ingredients) {
+        if (countItem(ing.id) < ing.count) return;
+      }
+      for (const ing of recipe.ingredients) {
+        consumeItems(ing.id, ing.count);
+      }
+      addItemToInventory(recipe.result, recipe.count);
+      sfx.play('craft');
+      showToast(`Створено: ${ITEMS[recipe.result].name} (${recipe.count} шт.)`);
+      renderCraftingMenu();
+    }
+
+    // --- UI RENDERING (HOTBAR, CRAFTING, CHAT, PLAYERS) ---
+    function renderHotbar() {
+      const container = document.getElementById('hotbarContainer');
+      container.innerHTML = '';
+
+      localPlayer.inventory.forEach((slot, idx) => {
+        const isSelected = idx === localPlayer.selectedSlot;
+        const btn = document.createElement('button');
+        btn.className = `relative w-11 h-11 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center border-2 transition cursor-pointer ${
+          isSelected
+            ? 'bg-slate-800 border-amber-400 scale-105 shadow-lg shadow-amber-500/20'
+            : 'bg-slate-950/80 border-slate-700/80 hover:border-slate-500'
+        }`;
+
+        // Slot number badge
+        const numSpan = document.createElement('span');
+        numSpan.className = 'absolute top-0.5 left-1.5 text-[10px] font-bold text-slate-400';
+        numSpan.textContent = idx + 1;
+        btn.appendChild(numSpan);
+
+        if (slot) {
+          const itemDef = ITEMS[slot.id];
+          if (itemDef.icon) {
+            const iconSpan = document.createElement('span');
+            iconSpan.className = 'text-xl';
+            iconSpan.textContent = itemDef.icon;
+            btn.appendChild(iconSpan);
+          } else {
+            const blockPreview = document.createElement('div');
+            blockPreview.className = 'w-6 h-6 rounded-md border border-white/20 shadow-inner';
+            blockPreview.style.backgroundColor = itemDef.color;
+            btn.appendChild(blockPreview);
+          }
+
+          if (itemDef.stackable && slot.count > 1) {
+            const countSpan = document.createElement('span');
+            countSpan.className = 'absolute bottom-0.5 right-1.5 text-[11px] font-extrabold text-white drop-shadow';
+            countSpan.textContent = slot.count;
+            btn.appendChild(countSpan);
+          }
+        }
+
+        btn.addEventListener('click', () => {
+          localPlayer.selectedSlot = idx;
+          renderHotbar();
+        });
+
+        container.appendChild(btn);
+      });
+
+      const activeSlot = localPlayer.inventory[localPlayer.selectedSlot];
+      document.getElementById('selectedItemName').textContent = activeSlot
+        ? ITEMS[activeSlot.id].name
+        : 'Порожня рука';
+    }
+
+    function renderCraftingMenu() {
+      const list = document.getElementById('recipesList');
+      list.innerHTML = '';
+
+      RECIPES.forEach(recipe => {
+        const resItem = ITEMS[recipe.result];
+        const canCraft = recipe.ingredients.every(ing => countItem(ing.id) >= ing.count);
+
+        const row = document.createElement('div');
+        row.className = `flex items-center justify-between p-3 rounded-2xl border ${
+          canCraft ? 'bg-slate-800/90 border-slate-700' : 'bg-slate-900/60 border-slate-800/80 opacity-65'
+        }`;
+
+        const left = document.createElement('div');
+        left.className = 'flex items-center gap-3';
+
+        const iconBox = document.createElement('div');
+        iconBox.className = 'w-10 h-10 rounded-xl bg-slate-950 border border-slate-700 flex items-center justify-center text-xl';
+        if (resItem.icon) {
+          iconBox.textContent = resItem.icon;
+        } else {
+          const swatch = document.createElement('div');
+          swatch.className = 'w-5 h-5 rounded';
+          swatch.style.backgroundColor = resItem.color;
+          iconBox.appendChild(swatch);
+        }
+
+        const info = document.createElement('div');
+        const title = document.createElement('div');
+        title.className = 'text-sm font-bold text-white';
+        title.textContent = `${resItem.name} ×${recipe.count}`;
+
+        const reqs = document.createElement('div');
+        reqs.className = 'text-xs text-slate-400 mt-0.5';
+        reqs.textContent = 'Потрібно: ' + recipe.ingredients
+          .map(ing => `${ITEMS[ing.id].name} (${countItem(ing.id)}/${ing.count})`)
+          .join(', ');
+
+        info.appendChild(title);
+        info.appendChild(reqs);
+        left.appendChild(iconBox);
+        left.appendChild(info);
+
+        const craftBtn = document.createElement('button');
+        craftBtn.disabled = !canCraft;
+        craftBtn.className = `px-3.5 py-2 rounded-xl text-xs font-bold transition ${
+          canCraft
+            ? 'bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer shadow'
+            : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+        }`;
+        craftBtn.textContent = 'Створити';
+        craftBtn.addEventListener('click', () => craftRecipe(recipe));
+
+        row.appendChild(left);
+        row.appendChild(craftBtn);
+        list.appendChild(row);
+      });
+    }
+
+    function updatePlayersBadge() {
+      const list = document.getElementById('playersBadgeList');
+      list.innerHTML = '';
+
+      const all = [
+        { name: localPlayer.name + ' (Ти)', color: localPlayer.color },
+        ...Array.from(remotePlayers.values()).map(p => ({ name: p.name, color: p.color }))
+      ];
+
+      all.forEach(p => {
+        const badge = document.createElement('span');
+        badge.className = 'inline-flex items-center gap-1 rounded-full bg-slate-800 px-2 py-0.5 border border-slate-700 text-slate-100';
+        const dot = document.createElement('span');
+        dot.className = 'w-2 h-2 rounded-full';
+        dot.style.backgroundColor = p.color;
+        badge.appendChild(dot);
+        badge.appendChild(document.createTextNode(p.name));
+        list.appendChild(badge);
+      });
+    }
+
+    function appendChatMessage(sender, text, color = '#38bdf8', isSystem = false) {
+      const box = document.getElementById('chatMessages');
+      const line = document.createElement('div');
+      if (isSystem) {
+        line.className = 'text-emerald-400 font-medium';
+        line.textContent = `• ${text}`;
+      } else {
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'font-bold mr-1';
+        nameSpan.style.color = color;
+        nameSpan.textContent = `${sender}:`;
+        line.appendChild(nameSpan);
+        line.appendChild(document.createTextNode(text));
+      }
+      box.appendChild(line);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    let toastTimeout = null;
+    function showToast(msg) {
+      const el = document.getElementById('toastBanner');
+      el.textContent = msg;
+      el.classList.remove('opacity-0');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => el.classList.add('opacity-0'), 2400);
+    }
+
+    // --- MULTIPLAYER NETWORKING (SANDBOX-SAFE CHANNEL) ---
+    function setLobbyStatus(text, loading = true) {
+      const box = document.getElementById('lobbyStatus');
+      const spinner = document.getElementById('statusSpinner');
+      const label = document.getElementById('statusText');
+      box.classList.remove('hidden');
+      spinner.style.display = loading ? 'inline-block' : 'none';
+      label.textContent = text;
+    }
+
+    function startSessionUI() {
+      document.getElementById('lobbyOverlay').classList.add('hidden');
+      document.getElementById('gameHud').classList.remove('hidden');
+      document.getElementById('hudRoomCode').textContent = roomCode;
+
+      const spawn = getSpawnPosition();
+      localPlayer.x = spawn.x;
+      localPlayer.y = spawn.y;
+
+      if (botsEnabled) {
+        spawnCompanionBots(spawn);
+      }
+
+      renderHotbar();
+      updatePlayersBadge();
+      isGameRunning = true;
+    }
+
+    function initRoomChannel(code) {
+      const channelName = 'terraria_ua_room_' + code;
+      if (typeof BroadcastChannel !== 'undefined') {
+        channel = new BroadcastChannel(channelName);
+        channel.onmessage = (event) => {
+          if (event.data && event.data.senderId !== myPeerId) {
+            handleIncomingPacket(event.data.senderId, event.data);
+          }
+        };
+      }
+      // Fallback via localStorage events across tabs
+      window.addEventListener('storage', (e) => {
+        if (e.key === channelName && e.newValue) {
+          try {
+            const parsed = JSON.parse(e.newValue);
+            if (parsed && parsed.senderId !== myPeerId) {
+              handleIncomingPacket(parsed.senderId, parsed);
+            }
+          } catch (_) {}
+        }
+      });
+    }
+
+    function sendNetworkMessage(data) {
+      if (!roomCode) return;
+      const packet = { ...data, senderId: myPeerId, ts: Date.now() };
+      if (channel) {
+        try { channel.postMessage(packet); } catch (_) {}
+      }
+      try {
+        localStorage.setItem('terraria_ua_room_' + roomCode, JSON.stringify(packet));
+      } catch (_) {}
+    }
+
+    function handleIncomingPacket(senderPeerId, data) {
+      if (!data || !data.type) return;
+
+      if (data.type === 'request_world' && isHost) {
+        // Send world & players to newly joined tab
+        const playersList = [
+          getPublicPlayerState(),
+          ...Array.from(remotePlayers.values())
+        ];
+        sendNetworkMessage({
+          type: 'welcome',
+          targetId: senderPeerId,
+          world,
+          gameTime,
+          players: playersList
+        });
+      }
+      else if (data.type === 'welcome' && !isHost && data.targetId === myPeerId) {
+        world = data.world;
+        gameTime = data.gameTime || 0.22;
+        if (data.players) {
+          data.players.forEach(p => {
+            if (p.id !== localPlayer.id) {
+              remotePlayers.set(p.id, p);
+            }
+          });
+        }
+        startSessionUI();
+        sendNetworkMessage({
+          type: 'player_join',
+          player: getPublicPlayerState()
+        });
+        appendChatMessage('', 'Ви успішно приєдналися до світу!', '#34d399', true);
+      }
+      else if (data.type === 'player_join') {
+        remotePlayers.set(data.player.id, data.player);
+        updatePlayersBadge();
+        appendChatMessage('', `${data.player.name} приєднався до гри!`, '#34d399', true);
+      }
+      else if (data.type === 'player_update') {
+        const existing = remotePlayers.get(data.player.id);
+        if (existing) {
+          Object.assign(existing, data.player);
+        } else {
+          remotePlayers.set(data.player.id, data.player);
+          updatePlayersBadge();
+        }
+      }
+      else if (data.type === 'tile_change') {
+        if (world[data.y] && world[data.y][data.x] !== undefined) {
+          world[data.y][data.x] = data.tile;
+          spawnBlockParticles(data.x, data.y, data.prevColor || '#94a3b8');
+        }
+      }
+      else if (data.type === 'chat') {
+        appendChatMessage(data.name, data.text, data.color);
+      }
+    }
+
+    function createRoom() {
+      const nameVal = document.getElementById('playerNameInput').value.trim();
+      localPlayer.name = nameVal || 'Хост_' + Math.floor(10 + Math.random() * 89);
+      localPlayer.color = document.getElementById('playerColorInput').value;
+      localPlayer.id = myPeerId;
+
+      isHost = true;
+      roomCode = String(Math.floor(1000 + Math.random() * 9000));
+      generateWorld(worldSeed);
+      initRoomChannel(roomCode);
+
+      startSessionUI();
+      appendChatMessage('', `Кімната ${roomCode} створена! Відкрий гру в 2-й вкладці та введи код ${roomCode}.`, '#34d399', true);
+    }
+
+    function joinRoom() {
+      const codeVal = document.getElementById('roomCodeInput').value.trim().toUpperCase();
+      if (!codeVal) {
+        setLobbyStatus('Введіть код кімнати!', false);
+        return;
+      }
+
+      const nameVal = document.getElementById('playerNameInput').value.trim();
+      localPlayer.name = nameVal || 'Гравець_' + Math.floor(10 + Math.random() * 89);
+      localPlayer.color = document.getElementById('playerColorInput').value;
+      localPlayer.id = myPeerId;
+
+      isHost = false;
+      roomCode = codeVal;
+      setLobbyStatus(`Пошук кімнати ${roomCode}...`, true);
+      initRoomChannel(roomCode);
+
+      // Ask host for the world state
+      sendNetworkMessage({ type: 'request_world' });
+
+      // Fallback timeout if room wasn't found in open tabs
+      setTimeout(() => {
+        if (!isGameRunning) {
+          setLobbyStatus(`Кімнату "${roomCode}" не знайдено у відкритих вкладках браузера. Перевірте код або створіть нову.`, false);
+        }
+      }, 2000);
+    }
+
+    function startWithBots() {
+      const nameVal = document.getElementById('playerNameInput').value.trim();
+      localPlayer.name = nameVal || 'Мандрівник';
+      localPlayer.color = document.getElementById('playerColorInput').value;
+      localPlayer.id = myPeerId;
+
+      isHost = true;
+      botsEnabled = true;
+      roomCode = 'BOTS';
+      generateWorld(worldSeed);
+      startSessionUI();
+      appendChatMessage('', 'Ви граєте в команді з друзями-ботами (Олексій та Софія)!', '#34d399', true);
+    }
+
+    // --- COMPANION BOTS AI ---
+    function spawnCompanionBots(spawn) {
+      const bots = [
+        { id: 'bot_1', name: 'Олексій (Бот)', color: '#f43f5e', x: spawn.x - 36, y: spawn.y, vx: 0, vy: 0, facing: 1, isSwinging: false, heldItem: 'pickaxe_iron', aiTimer: 0 },
+        { id: 'bot_2', name: 'Софія (Бот)', color: '#a855f7', x: spawn.x + 36, y: spawn.y, vx: 0, vy: 0, facing: -1, isSwinging: false, heldItem: 'torch', aiTimer: 40 }
+      ];
+      bots.forEach(b => remotePlayers.set(b.id, b));
+    }
+
+    function updateCompanionBots() {
+      if (!botsEnabled) return;
+      remotePlayers.forEach(bot => {
+        if (!bot.id.startsWith('bot_')) return;
+        bot.aiTimer = (bot.aiTimer || 0) + 1;
+
+        const dx = localPlayer.x - bot.x;
+        const dist = Math.abs(dx);
+
+        if (dist > 70) {
+          bot.facing = dx > 0 ? 1 : -1;
+          bot.vx = bot.facing * 2.6;
+        } else {
+          bot.vx = 0;
+        }
+
+        // Horizontal movement & jump over obstacles
+        if (!checkEntityCollision(bot.x + bot.vx, bot.y, 16, 30)) {
+          bot.x += bot.vx;
+        } else if (bot.grounded) {
+          bot.vy = JUMP_FORCE * 0.92;
+          bot.grounded = false;
+        }
+
+        // Gravity
+        bot.vy = Math.min(MAX_FALL_SPEED, (bot.vy || 0) + GRAVITY);
+        if (!checkEntityCollision(bot.x, bot.y + bot.vy, 16, 30)) {
+          bot.y += bot.vy;
+          bot.grounded = false;
+        } else {
+          if (bot.vy > 0) {
+            const bottomTile = Math.floor((bot.y + 30 + bot.vy) / TILE_SIZE);
+            bot.y = bottomTile * TILE_SIZE - 30;
+            bot.grounded = true;
+          }
+          bot.vy = 0;
+        }
+
+        // Occasionally swing tool or place a torch in dark caves
+        bot.isSwinging = (bot.aiTimer % 90) < 25;
+        if (bot.id === 'bot_2' && bot.aiTimer % 180 === 0) {
+          const tx = Math.floor((bot.x + 8) / TILE_SIZE);
+          const ty = Math.floor((bot.y + 16) / TILE_SIZE);
+          if (ty > 42 && world[ty] && world[ty][tx] === TILES.AIR) {
+            world[ty][tx] = TILES.TORCH;
+            sfx.play('place');
+          }
+        }
+      });
+    }
+
+    function getPublicPlayerState() {
+      const activeSlot = localPlayer.inventory[localPlayer.selectedSlot];
+      return {
+        id: localPlayer.id,
+        name: localPlayer.name,
+        color: localPlayer.color,
+        x: Math.round(localPlayer.x),
+        y: Math.round(localPlayer.y),
+        facing: localPlayer.facing,
+        isSwinging: localPlayer.isSwinging,
+        heldItem: activeSlot ? activeSlot.id : null
+      };
+    }
+
+    // Periodic sync of local player position (20 times/sec)
+    setInterval(() => {
+      if (!isGameRunning) return;
+      sendNetworkMessage({
+        type: 'player_update',
+        player: getPublicPlayerState()
+      });
+    }, 50);
+
+    // --- PHYSICS & COLLISIONS ---
+    function isTileSolid(tx, ty) {
+      if (tx < 0 || tx >= WORLD_WIDTH || ty < 0 || ty >= WORLD_HEIGHT) return true;
+      const tile = world[ty][tx];
+      return TILE_INFO[tile] && TILE_INFO[tile].solid;
+    }
+
+    function checkEntityCollision(x, y, w, h) {
+      const left = Math.floor(x / TILE_SIZE);
+      const right = Math.floor((x + w - 0.01) / TILE_SIZE);
+      const top = Math.floor(y / TILE_SIZE);
+      const bottom = Math.floor((y + h - 0.01) / TILE_SIZE);
+
+      for (let ty = top; ty <= bottom; ty++) {
+        for (let tx = left; tx <= right; tx++) {
+          if (isTileSolid(tx, ty)) return true;
+        }
+      }
+      return false;
+    }
+
+    function updatePlayerPhysics() {
+      // Horizontal movement
+      let moveDir = 0;
+      if (keys['KeyA'] || keys['ArrowLeft']) moveDir -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) moveDir += 1;
+
+      localPlayer.vx = moveDir * PLAYER_SPEED;
+      if (moveDir !== 0) localPlayer.facing = moveDir;
+
+      // Apply X movement
+      if (!checkEntityCollision(localPlayer.x + localPlayer.vx, localPlayer.y, localPlayer.width, localPlayer.height)) {
+        localPlayer.x += localPlayer.vx;
+      } else {
+        // Step-up 1 block automatically if moving smoothly on ground
+        if (
+          localPlayer.grounded &&
+          !checkEntityCollision(localPlayer.x + localPlayer.vx, localPlayer.y - TILE_SIZE, localPlayer.width, localPlayer.height) &&
+          !checkEntityCollision(localPlayer.x, localPlayer.y - TILE_SIZE, localPlayer.width, localPlayer.height)
+        ) {
+          localPlayer.y -= TILE_SIZE;
+          localPlayer.x += localPlayer.vx;
+        } else {
+          localPlayer.vx = 0;
+        }
+      }
+
+      // Jump
+      if ((keys['Space'] || keys['KeyW'] || keys['ArrowUp']) && localPlayer.grounded) {
+        localPlayer.vy = JUMP_FORCE;
+        localPlayer.grounded = false;
+        sfx.play('jump');
+      }
+
+      // Gravity
+      localPlayer.vy = Math.min(MAX_FALL_SPEED, localPlayer.vy + GRAVITY);
+
+      // Apply Y movement
+      if (!checkEntityCollision(localPlayer.x, localPlayer.y + localPlayer.vy, localPlayer.width, localPlayer.height)) {
+        localPlayer.y += localPlayer.vy;
+        localPlayer.grounded = false;
+      } else {
+        if (localPlayer.vy > 0) {
+          // Snap to floor
+          const bottomTile = Math.floor((localPlayer.y + localPlayer.height + localPlayer.vy) / TILE_SIZE);
+          localPlayer.y = bottomTile * TILE_SIZE - localPlayer.height;
+          localPlayer.grounded = true;
+        } else if (localPlayer.vy < 0) {
+          const topTile = Math.floor((localPlayer.y + localPlayer.vy) / TILE_SIZE);
+          localPlayer.y = (topTile + 1) * TILE_SIZE;
+        }
+        localPlayer.vy = 0;
+      }
+
+      // Swing animation
+      if (localPlayer.isSwinging) {
+        localPlayer.swingAngle += 0.35;
+        if (localPlayer.swingAngle > Math.PI * 0.8) {
+          localPlayer.swingAngle = 0;
+          if (!mouse.leftDown && !mouse.rightDown) {
+            localPlayer.isSwinging = false;
+          }
+        }
+      }
+    }
+
+    // --- INTERACTION: MINING & BUILDING ---
+    function handleWorldInteraction() {
+      const worldMouseX = mouse.x + camera.x;
+      const worldMouseY = mouse.y + camera.y;
+      const tx = Math.floor(worldMouseX / TILE_SIZE);
+      const ty = Math.floor(worldMouseY / TILE_SIZE);
+
+      if (tx < 0 || tx >= WORLD_WIDTH || ty < 0 || ty >= WORLD_HEIGHT) return;
+
+      const playerCenterX = localPlayer.x + localPlayer.width / 2;
+      const playerCenterY = localPlayer.y + localPlayer.height / 2;
+      const tileCenterX = tx * TILE_SIZE + TILE_SIZE / 2;
+      const tileCenterY = ty * TILE_SIZE + TILE_SIZE / 2;
+      const dist = Math.hypot(tileCenterX - playerCenterX, tileCenterY - playerCenterY);
+
+      if (dist > REACH_DISTANCE) {
+        miningTarget = { x: -1, y: -1, progress: 0 };
+        return;
+      }
+
+      const wantPlace = mouse.rightDown || (mouse.leftDown && (keys['ShiftLeft'] || keys['ShiftRight'] || buildModeToggle));
+      const wantMine = mouse.leftDown && !wantPlace;
+
+      // Face cursor
+      localPlayer.facing = tileCenterX >= playerCenterX ? 1 : -1;
+
+      if (wantMine) {
+        localPlayer.isSwinging = true;
+        const tile = world[ty][tx];
+        if (tile === TILES.AIR || tile === TILES.BEDROCK) {
+          miningTarget = { x: -1, y: -1, progress: 0 };
+          return;
+        }
+
+        if (miningTarget.x !== tx || miningTarget.y !== ty) {
+          miningTarget = { x: tx, y: ty, progress: 0 };
+        }
+
+        // Calculate mining speed based on active tool
+        const activeSlot = localPlayer.inventory[localPlayer.selectedSlot];
+        const activeItem = activeSlot ? ITEMS[activeSlot.id] : null;
+        const tileDef = TILE_INFO[tile];
+
+        let speed = 1.0;
+        if (activeItem && activeItem.type === 'tool') {
+          if (activeItem.toolType === tileDef.tool) {
+            speed = activeItem.power;
+          } else {
+            speed = 0.8;
+          }
+        }
+
+        miningTarget.progress += speed;
+        if (Math.floor(miningTarget.progress) % 8 === 0) {
+          sfx.play('dig');
+          spawnBlockParticles(tx, ty, tileDef.color, 3);
+        }
+
+        if (miningTarget.progress >= tileDef.hardness) {
+          // Break block!
+          world[ty][tx] = TILES.AIR;
+          sfx.play('break');
+          spawnBlockParticles(tx, ty, tileDef.color, 10);
+
+          if (tileDef.drop) {
+            addItemToInventory(tileDef.drop, 1);
+          }
+
+          sendNetworkMessage({
+            type: 'tile_change',
+            x: tx,
+            y: ty,
+            tile: TILES.AIR,
+            prevColor: tileDef.color
+          });
+
+          miningTarget = { x: -1, y: -1, progress: 0 };
+        }
+      } else if (wantPlace) {
+        miningTarget = { x: -1, y: -1, progress: 0 };
+        const activeSlot = localPlayer.inventory[localPlayer.selectedSlot];
+        if (!activeSlot) return;
+        const itemDef = ITEMS[activeSlot.id];
+        if (!itemDef || itemDef.type !== 'block') return;
+
+        if (world[ty][tx] === TILES.AIR) {
+          // Prevent placing solid block inside local player
+          if (TILE_INFO[itemDef.tile].solid) {
+            const tileRect = { x: tx * TILE_SIZE, y: ty * TILE_SIZE, w: TILE_SIZE, h: TILE_SIZE };
+            const overlap =
+              localPlayer.x < tileRect.x + tileRect.w &&
+              localPlayer.x + localPlayer.width > tileRect.x &&
+              localPlayer.y < tileRect.y + tileRect.h &&
+              localPlayer.y + localPlayer.height > tileRect.y;
+            if (overlap) return;
+          }
+
+          world[ty][tx] = itemDef.tile;
+          localPlayer.isSwinging = true;
+          sfx.play('place');
+          consumeItems(activeSlot.id, 1);
+
+          sendNetworkMessage({
+            type: 'tile_change',
+            x: tx,
+            y: ty,
+            tile: itemDef.tile,
+            prevColor: itemDef.color || '#f59e0b'
+          });
+        }
+      } else {
+        miningTarget = { x: -1, y: -1, progress: 0 };
+      }
+    }
+
+    // --- PARTICLES & CRITTERS ---
+    function spawnBlockParticles(tx, ty, color, count = 6) {
+      for (let i = 0; i < count; i++) {
+        particles.push({
+          x: tx * TILE_SIZE + TILE_SIZE / 2 + (Math.random() - 0.5) * 12,
+          y: ty * TILE_SIZE + TILE_SIZE / 2 + (Math.random() - 0.5) * 12,
+          vx: (Math.random() - 0.5) * 4,
+          vy: -Math.random() * 3.5 - 0.5,
+          size: 3 + Math.random() * 3,
+          color,
+          life: 24 + Math.random() * 14
+        });
+      }
+    }
+
+    function updateParticlesAndCritters() {
+      // Particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.vy += 0.22;
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life--;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+
+      // Clouds
+      for (const c of clouds) {
+        c.x += c.speed;
+        if (c.x > WORLD_WIDTH * TILE_SIZE) c.x = -c.w;
+      }
+
+      // Friendly Critters
+      for (const cr of critters) {
+        cr.timer--;
+        if (cr.timer <= 0) {
+          cr.timer = 60 + Math.floor(Math.random() * 140);
+          const action = Math.random();
+          if (action < 0.4) {
+            cr.vx = 0;
+          } else {
+            cr.facing = Math.random() > 0.5 ? 1 : -1;
+            cr.vx = cr.facing * (cr.type === 'bird' ? 1.8 : 1.2);
+            cr.vy = cr.type === 'bird' ? -4.5 : -4.8;
+          }
+        }
+
+        cr.vy = Math.min(8, cr.vy + 0.35);
+        if (!checkEntityCollision(cr.x + cr.vx, cr.y, 12, 12)) {
+          cr.x += cr.vx;
+        } else {
+          cr.vx *= -1;
+          cr.facing *= -1;
+        }
+        if (!checkEntityCollision(cr.x, cr.y + cr.vy, 12, 12)) {
+          cr.y += cr.vy;
+        } else {
+          cr.vy = 0;
+          if (cr.type === 'bunny') cr.vx = 0;
+        }
+      }
+    }
+
+    // --- RENDERING ---
+    function getSkyColors(time) {
+      // Smooth day-night interpolation
+      // 0.0 - 0.5 = Day, 0.5 - 1.0 = Night
+      const daylight = Math.max(0, Math.sin(time * Math.PI * 2));
+      const rTop = Math.round(15 + daylight * 41);
+      const gTop = Math.round(23 + daylight * 166);
+      const bTop = Math.round(42 + daylight * 206);
+
+      const rBot = Math.round(30 + daylight * 156);
+      const gBot = Math.round(41 + daylight * 189);
+      const bBot = Math.round(59 + daylight * 194);
+
+      return {
+        top: `rgb(${rTop},${gTop},${bTop})`,
+        bottom: `rgb(${rBot},${gBot},${bBot})`,
+        daylight
+      };
+    }
+
+    function drawCharacter(player, isLocal = false) {
+      const px = Math.round(player.x - camera.x);
+      const py = Math.round(player.y - camera.y);
+
+      ctx.save();
+
+      // Name tag above player
+      ctx.font = 'bold 11px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.65)';
+      const textWidth = ctx.measureText(player.name).width + 10;
+      ctx.beginPath();
+      ctx.roundRect(px + 8 - textWidth / 2, py - 20, textWidth, 15, 6);
+      ctx.fill();
+
+      ctx.fillStyle = isLocal ? '#fde047' : '#f8fafc';
+      ctx.fillText(player.name, px + 8, py - 9);
+
+      // Flip if facing left
+      ctx.translate(px + 8, py + 15);
+      if (player.facing === -1) ctx.scale(-1, 1);
+
+      // Legs (walking animation)
+      const walkOffset = Math.abs(player.vx || 0) > 0.1 ? Math.sin(Date.now() * 0.015) * 3 : 0;
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(-5, 6 + walkOffset, 4, 9 - walkOffset);
+      ctx.fillRect(1, 6 - walkOffset, 4, 9 + walkOffset);
+
+      // Torso (Player custom color)
+      ctx.fillStyle = player.color || '#38bdf8';
+      ctx.beginPath();
+      ctx.roundRect(-6, -4, 12, 11, 3);
+      ctx.fill();
+
+      // Head
+      ctx.fillStyle = '#fed7aa';
+      ctx.beginPath();
+      ctx.roundRect(-5, -14, 10, 10, 3);
+      ctx.fill();
+
+      // Hair
+      ctx.fillStyle = '#451a03';
+      ctx.fillRect(-5, -15, 10, 3);
+
+      // Eye
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(2, -11, 2, 2);
+
+      // Held Item / Tool in hand
+      const heldId = isLocal
+        ? (localPlayer.inventory[localPlayer.selectedSlot]?.id || null)
+        : player.heldItem;
+
+      if (heldId && ITEMS[heldId]) {
+        const item = ITEMS[heldId];
+        ctx.save();
+        ctx.translate(4, 0);
+        const swing = player.isSwinging ? Math.sin(Date.now() * 0.025) * 1.1 : -0.3;
+        ctx.rotate(swing);
+
+        if (item.type === 'tool') {
+          // Handle
+          ctx.fillStyle = '#92400e';
+          ctx.fillRect(0, -10, 2.5, 12);
+          // Head
+          ctx.fillStyle = heldId === 'pickaxe_gold' ? '#facc15' : (heldId === 'pickaxe_iron' ? '#e2e8f0' : '#ea580c');
+          ctx.fillRect(-5, -12, 12, 3);
+        } else if (item.id === 'torch') {
+          ctx.fillStyle = '#78350f';
+          ctx.fillRect(0, -8, 2.5, 9);
+          ctx.fillStyle = '#f59e0b';
+          ctx.beginPath();
+          ctx.arc(1.2, -10, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.fillStyle = item.color || '#cbd5e1';
+          ctx.fillRect(1, -6, 7, 7);
+        }
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    function renderGame() {
+      if (!isGameRunning) return;
+
+      // Advance Day/Night cycle slowly
+      gameTime = (gameTime + 0.00012) % 1;
+      const sky = getSkyColors(gameTime);
+
+      // 1. Sky Gradient
+      const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      grad.addColorStop(0, sky.top);
+      grad.addColorStop(1, sky.bottom);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // 2. Sun & Moon
+      const celestialAngle = gameTime * Math.PI * 2;
+      const sunX = canvas.width * 0.5 + Math.cos(celestialAngle - Math.PI) * (canvas.width * 0.4);
+      const sunY = canvas.height * 0.55 - Math.sin(celestialAngle) * (canvas.height * 0.42);
+      if (sky.daylight > 0.05) {
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.arc(sunX, sunY, 24, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = '#f1f5f9';
+        ctx.beginPath();
+        ctx.arc(canvas.width - sunX, canvas.height * 0.25, 18, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 3. Clouds
+      ctx.fillStyle = `rgba(255, 255, 255, ${0.25 + sky.daylight * 0.45})`;
+      for (const c of clouds) {
+        const cx = c.x - camera.x * 0.4;
+        const cy = c.y - camera.y * 0.2;
+        if (cx + c.w < 0 || cx > canvas.width) continue;
+        ctx.beginPath();
+        ctx.roundRect(cx, cy, c.w, c.h, 12);
+        ctx.fill();
+      }
+
+      // 4. Visible Tiles
+      const startCol = Math.max(0, Math.floor(camera.x / TILE_SIZE));
+      const endCol = Math.min(WORLD_WIDTH - 1, Math.ceil((camera.x + canvas.width) / TILE_SIZE));
+      const startRow = Math.max(0, Math.floor(camera.y / TILE_SIZE));
+      const endRow = Math.min(WORLD_HEIGHT - 1, Math.ceil((camera.y + canvas.height) / TILE_SIZE));
+
+      const torchesOnScreen = [];
+
+      for (let y = startRow; y <= endRow; y++) {
+        for (let x = startCol; x <= endCol; x++) {
+          const tile = world[y][x];
+          if (tile === TILES.AIR) continue;
+
+          const px = Math.floor(x * TILE_SIZE - camera.x);
+          const py = Math.floor(y * TILE_SIZE - camera.y);
+          const info = TILE_INFO[tile];
+
+          if (tile === TILES.TORCH) {
+            torchesOnScreen.push({ x: px + TILE_SIZE / 2, y: py + TILE_SIZE / 2 });
+            ctx.fillStyle = '#78350f';
+            ctx.fillRect(px + 10, py + 8, 4, 14);
+            const flicker = Math.sin(Date.now() * 0.02 + x) * 1.5;
+            ctx.fillStyle = '#f97316';
+            ctx.beginPath();
+            ctx.arc(px + 12, py + 7, 5 + flicker * 0.3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.arc(px + 12, py + 7, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+            continue;
+          }
+
+          // Base tile fill
+          ctx.fillStyle = info.color;
+          ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+
+          // Subtle pixel-art detail
+          if (tile === TILES.GRASS) {
+            ctx.fillStyle = info.subColor;
+            ctx.fillRect(px, py + 6, TILE_SIZE, TILE_SIZE - 6);
+          } else if (tile === TILES.COPPER || tile === TILES.IRON || tile === TILES.GOLD) {
+            ctx.fillStyle = info.subColor;
+            ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+            ctx.fillStyle = info.color;
+            ctx.fillRect(px + 4, py + 4, 6, 6);
+            ctx.fillRect(px + 13, py + 12, 7, 6);
+            ctx.fillRect(px + 6, py + 15, 5, 5);
+          } else if (tile === TILES.BRICK) {
+            ctx.strokeStyle = info.subColor;
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(px + 1, py + 1, TILE_SIZE - 2, TILE_SIZE / 2 - 1);
+          } else if (tile === TILES.GLASS) {
+            ctx.fillStyle = 'rgba(224, 242, 254, 0.45)';
+            ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+            ctx.strokeStyle = '#ffffff';
+            ctx.strokeRect(px + 1, py + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+          } else {
+            ctx.fillStyle = 'rgba(0,0,0,0.08)';
+            ctx.fillRect(px + 3, py + 3, 5, 5);
+            ctx.fillRect(px + 14, py + 14, 5, 5);
+          }
+
+          // Underground shadow tint
+          if (y > 46) {
+            const depthAlpha = Math.min(0.55, (y - 46) * 0.014);
+            ctx.fillStyle = `rgba(2, 6, 23, ${depthAlpha})`;
+            ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+          }
+        }
+      }
+
+      // 5. Mining Crack Overlay
+      if (miningTarget.x >= 0 && miningTarget.y >= 0) {
+        const tile = world[miningTarget.y][miningTarget.x];
+        if (tile !== TILES.AIR) {
+          const ratio = Math.min(1, miningTarget.progress / TILE_INFO[tile].hardness);
+          const mx = miningTarget.x * TILE_SIZE - camera.x;
+          const my = miningTarget.y * TILE_SIZE - camera.y;
+          ctx.fillStyle = `rgba(15, 23, 42, ${ratio * 0.65})`;
+          ctx.fillRect(mx, my, TILE_SIZE, TILE_SIZE);
+          ctx.strokeStyle = '#f8fafc';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(mx + 1, my + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+        }
+      }
+
+      // 6. Critters
+      for (const cr of critters) {
+        const cx = Math.round(cr.x - camera.x);
+        const cy = Math.round(cr.y - camera.y);
+        if (cx < -30 || cx > canvas.width + 30) continue;
+
+        ctx.fillStyle = cr.color;
+        if (cr.type === 'bunny') {
+          ctx.beginPath();
+          ctx.roundRect(cx, cy + 4, 12, 8, 3);
+          ctx.fill();
+          // Ears
+          ctx.fillRect(cr.facing === 1 ? cx + 8 : cx + 1, cy - 2, 2, 6);
+        } else {
+          // Bluebird
+          ctx.beginPath();
+          ctx.arc(cx + 6, cy + 7, 5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#f59e0b';
+          ctx.fillRect(cr.facing === 1 ? cx + 10 : cx - 1, cy + 6, 3, 2);
+        }
+      }
+
+      // 7. Remote Players & Local Player
+      remotePlayers.forEach(rp => drawCharacter(rp, false));
+      drawCharacter(localPlayer, true);
+
+      // 8. Particles
+      for (const p of particles) {
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x - camera.x, p.y - camera.y, p.size, p.size);
+      }
+
+      // 9. Warm Torch Glow & Night Ambience
+      if (sky.daylight < 0.45) {
+        const nightAlpha = (0.45 - sky.daylight) * 1.15;
+        ctx.fillStyle = `rgba(2, 6, 23, ${Math.min(0.55, nightAlpha)})`;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+
+      for (const t of torchesOnScreen) {
+        const glow = ctx.createRadialGradient(t.x, t.y, 4, t.x, t.y, 110);
+        glow.addColorStop(0, 'rgba(251, 191, 36, 0.35)');
+        glow.addColorStop(1, 'rgba(251, 191, 36, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, 110, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 10. Cursor Target Highlight Box
+      const hoverTx = Math.floor((mouse.x + camera.x) / TILE_SIZE);
+      const hoverTy = Math.floor((mouse.y + camera.y) / TILE_SIZE);
+      if (hoverTx >= 0 && hoverTx < WORLD_WIDTH && hoverTy >= 0 && hoverTy < WORLD_HEIGHT) {
+        const dist = Math.hypot(
+          hoverTx * TILE_SIZE + TILE_SIZE / 2 - (localPlayer.x + localPlayer.width / 2),
+          hoverTy * TILE_SIZE + TILE_SIZE / 2 - (localPlayer.y + localPlayer.height / 2)
+        );
+        if (dist <= REACH_DISTANCE) {
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(
+            hoverTx * TILE_SIZE - camera.x + 0.5,
+            hoverTy * TILE_SIZE - camera.y + 0.5,
+            TILE_SIZE - 1,
+            TILE_SIZE - 1
+          );
+        }
+      }
+    }
+
+    // --- MAIN GAME LOOP ---
+    function gameLoop() {
+      if (isGameRunning) {
+        updatePlayerPhysics();
+        updateCompanionBots();
+        handleWorldInteraction();
+        updateParticlesAndCritters();
+
+        // Smooth camera follow
+        const targetCamX = localPlayer.x + localPlayer.width / 2 - canvas.width / 2;
+        const targetCamY = localPlayer.y + localPlayer.height / 2 - canvas.height / 2;
+        camera.x += (targetCamX - camera.x) * 0.14;
+        camera.y += (targetCamY - camera.y) * 0.14;
+
+        // Clamp camera to world bounds
+        camera.x = Math.max(0, Math.min(WORLD_WIDTH * TILE_SIZE - canvas.width, camera.x));
+        camera.y = Math.max(0, Math.min(WORLD_HEIGHT * TILE_SIZE - canvas.height, camera.y));
+
+        renderGame();
+      }
+      requestAnimationFrame(gameLoop);
+    }
+
+    // --- RESIZE & EVENT LISTENERS ---
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    // Lobby UI Events
+    document.getElementById('playerColorInput').addEventListener('input', (e) => {
+      document.getElementById('colorLabel').textContent = e.target.value.toUpperCase();
+    });
+
+    document.getElementById('createRoomBtn').addEventListener('click', createRoom);
+    document.getElementById('joinRoomBtn').addEventListener('click', joinRoom);
+    document.getElementById('playWithBotsBtn').addEventListener('click', startWithBots);
+    document.getElementById('roomCodeInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') joinRoom();
+    });
+
+    // Copy Room Code using execCommand fallback
+    document.getElementById('copyCodeBtn').addEventListener('click', () => {
+      const tempInput = document.createElement('input');
+      tempInput.value = roomCode;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      document.execCommand('copy');
+      document.body.removeChild(tempInput);
+      showToast(`Код кімнати ${roomCode} скопійовано!`);
+    });
+
+    // Action Mode Toggle (Dig vs Build for laptop trackpads / touch)
+    document.getElementById('actionModeBtn').addEventListener('click', () => {
+      buildModeToggle = !buildModeToggle;
+      document.getElementById('actionModeIcon').textContent = buildModeToggle ? '🧱' : '⛏️';
+      document.getElementById('actionModeLabel').textContent = buildModeToggle ? 'ЛКМ: Ставити' : 'ЛКМ: Копати';
+    });
+
+    // Crafting Panel Toggle
+    const craftingPanel = document.getElementById('craftingPanel');
+    function toggleCrafting() {
+      const isHidden = craftingPanel.classList.contains('hidden');
+      if (isHidden) {
+        renderCraftingMenu();
+        craftingPanel.classList.remove('hidden');
+      } else {
+        craftingPanel.classList.add('hidden');
+      }
+    }
+    document.getElementById('toggleCraftBtn').addEventListener('click', toggleCrafting);
+    document.getElementById('closeCraftBtn').addEventListener('click', () => craftingPanel.classList.add('hidden'));
+
+    // Sound Toggle
+    document.getElementById('soundToggleBtn').addEventListener('click', (e) => {
+      sfx.muted = !sfx.muted;
+      e.currentTarget.textContent = sfx.muted ? '🔇' : '🔊';
+    });
+
+    // Chat Form
+    const chatInput = document.getElementById('chatInput');
+    document.getElementById('chatForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const text = chatInput.value.trim();
+      if (!text) return;
+      appendChatMessage(localPlayer.name, text, localPlayer.color);
+      sendNetworkMessage({
+        type: 'chat',
+        name: localPlayer.name,
+        text,
+        color: localPlayer.color
+      });
+      chatInput.value = '';
+      chatInput.blur();
+    });
+
+    // Keyboard Input
+    window.addEventListener('keydown', (e) => {
+      if (document.activeElement === chatInput || document.activeElement.tagName === 'INPUT') {
+        if (e.key === 'Escape') document.activeElement.blur();
+        return;
+      }
+
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        chatInput.focus();
+        return;
+      }
+
+      if (e.code === 'KeyE' || e.code === 'KeyC') {
+        toggleCrafting();
+        return;
+      }
+
+      // Hotbar keys 1-9
+      if (e.key >= '1' && e.key <= '9') {
+        localPlayer.selectedSlot = parseInt(e.key, 10) - 1;
+        renderHotbar();
+      }
+
+      keys[e.code] = true;
+    });
+
+    window.addEventListener('keyup', (e) => {
+      keys[e.code] = false;
+    });
+
+    // Mouse & Touch Input on Canvas
+    canvas.addEventListener('mousemove', (e) => {
+      mouse.x = e.clientX;
+      mouse.y = e.clientY;
+    });
+
+    canvas.addEventListener('mousedown', (e) => {
+      mouse.x = e.clientX;
+      mouse.y = e.clientY;
+      if (e.button === 0) mouse.leftDown = true;
+      if (e.button === 2) mouse.rightDown = true;
+    });
+
+    window.addEventListener('mouseup', (e) => {
+      if (e.button === 0) mouse.leftDown = false;
+      if (e.button === 2) mouse.rightDown = false;
+    });
+
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    // Scroll wheel to switch hotbar slot
+    window.addEventListener('wheel', (e) => {
+      if (!isGameRunning) return;
+      if (e.deltaY > 0) {
+        localPlayer.selectedSlot = (localPlayer.selectedSlot + 1) % 9;
+      } else {
+        localPlayer.selectedSlot = (localPlayer.selectedSlot + 8) % 9;
+      }
+      renderHotbar();
+    });
+
+    // Touch Events on Canvas
+    canvas.addEventListener('touchstart', (e) => {
+      if (e.touches.length > 0) {
+        mouse.x = e.touches[0].clientX;
+        mouse.y = e.touches[0].clientY;
+        mouse.leftDown = true;
+      }
+    }, { passive: true });
+
+    canvas.addEventListener('touchmove', (e) => {
+      if (e.touches.length > 0) {
+        mouse.x = e.touches[0].clientX;
+        mouse.y = e.touches[0].clientY;
+      }
+    }, { passive: true });
+
+    canvas.addEventListener('touchend', () => {
+      mouse.leftDown = false;
+    });
+
+    // Touch D-Pad Buttons
+    function bindTouchBtn(btnId, keyCode) {
+      const btn = document.getElementById(btnId);
+      btn.addEventListener('touchstart', (e) => { e.preventDefault(); keys[keyCode] = true; });
+      btn.addEventListener('touchend', (e) => { e.preventDefault(); keys[keyCode] = false; });
+    }
+    bindTouchBtn('btnTouchLeft', 'KeyA');
+    bindTouchBtn('btnTouchRight', 'KeyD');
+    bindTouchBtn('btnTouchJump', 'Space');
+
+    // Start Animation Loop on Window Load
+    window.onload = function() {
+      gameLoop();
+    };
+  </script>
+</body>
+</html>
